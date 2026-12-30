@@ -99,3 +99,62 @@ describe('GET /search', () => {
 			 });
 	 });
 });
+
+describe('GET /search exact match prioritization', () => {
+	let exactAliasSetId;
+	const originalAliasData = {...aliasData};
+
+	before(async () => {
+		aliasData.name = 'Isaac Asimov';
+		aliasData.sortName = 'Isaac Asimov';
+
+		const exactWork = await createWork();
+		exactAliasSetId = exactWork.get('aliasSetId');
+		const additionalAliases = [
+			'Paul French',
+			'Isaak Yudovich Ozimov',
+			'Исаак Азимов'
+		];
+
+		await Promise.all(additionalAliases.map(async (name) => {
+			const alias = await new orm.Alias({
+				...aliasData,
+				name,
+				sortName: name
+			}).save();
+
+			await new orm.AliasSet({id: exactAliasSetId})
+				.related('aliases')
+				.attach(alias.id);
+		}));
+
+		aliasData.name = 'The World of Isaac Asimov';
+		aliasData.sortName = 'The World of Isaac Asimov';
+		await createWork();
+
+		aliasData.name = 'Isaac Asimov\'s Robot City';
+		aliasData.sortName = 'Isaac Asimov\'s Robot City';
+		await createWork();
+
+		await search.generateIndex(orm, 'allEntities', true);
+	});
+
+	after(async () => {
+		Object.assign(aliasData, originalAliasData);
+		await truncateEntities();
+	});
+
+	it('should prioritize exact name matches over partial matches', async () => {
+		const res = await chai.request(app)
+			.get('/search?q=Isaac%20Asimov');
+
+		await searchBasicTests(res);
+		expect(res.body.searchResult.length).to.be.greaterThan(2);
+
+		const firstResult = res.body.searchResult[0];
+		const entity = await new orm.Work({bbid: firstResult.bbid})
+			.fetch({require: true});
+
+		expect(entity.get('aliasSetId')).to.equal(exactAliasSetId);
+	});
+});

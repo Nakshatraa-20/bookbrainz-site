@@ -137,7 +137,12 @@ const indexSettings:IndicesCreateRequest = {
 					type: 'custom',
 					char_filter: ['identifier_cleaner'],
 					filter: ['lowercase']
+				},
+				name_normalizer: {
+					type: 'custom',
+					filter: ['lowercase']
 				}
+
 			},
 			/* Allows for partial matches within the text. Values modified by trial and error, can be reviewed  */
 			tokenizer: {
@@ -163,7 +168,11 @@ const indexSettings:IndicesCreateRequest = {
 						analyzer: 'custom_standard',
 						fields: {
 							trigrams: {type: 'text', analyzer: 'ngrams_analyzer'},
-							suggest: {type: 'search_as_you_type'}
+							suggest: {type: 'search_as_you_type'},
+							exact: {
+								type: 'keyword',
+								normalizer: 'name_normalizer'
+							}
 						}
 					}
 				}
@@ -876,6 +885,15 @@ export function searchByName(orm:ORM, name:string, type:IndexableEntitiesOrAll |
 							'identifiers.value': {
 								value: query.replace(/[^a-zA-Z0-9]/g, ''),
 								boost: 30
+							}
+						}
+					},
+					{
+						/* Prioritize exact matches of entity names and aliases. */
+						term: {
+							'aliases.name.exact': {
+								value: query,
+								boost: 50
 							}
 						}
 					}
