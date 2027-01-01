@@ -114,3 +114,12 @@ describe('Relationship', () => {
 		expect(get(relationships[1], 'sourceBbid')).to.be.equal(eBBID);
 	});
 });
+it('should not create duplicate relationships in a single submission', async () => {
+    const testWorkBBID = getRandomUUID();
+    const testEditionBBID = getRandomUUID();
+
+    await createEdition(testEditionBBID);
+
+    const workModel = await createWork(testWorkBBID, {
+        relationshipSetId: null
+    });
