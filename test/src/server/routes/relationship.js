@@ -123,3 +123,32 @@ it('should not create duplicate relationships in a single submission', async () 
     const workModel = await createWork(testWorkBBID, {
         relationshipSetId: null
     });
+	const testWork = (await workModel.load('aliasSet.aliases')).toJSON();
+
+    testWork.relationships = [];
+    testWork.annotation = {content: ''};
+
+    const entityState = workToFormState(testWork);
+
+    const relationship = {
+        relationshipType: {id: 1},
+        sourceEntity: {
+            bbid: testEditionBBID,
+            type: 'Edition'
+        },
+        targetEntity: {
+            bbid: testWorkBBID,
+            type: 'Work'
+        }
+    };
+
+    entityState.relationshipSection.relationships = {
+        0: {
+            isAdded: true,
+            ...relationship
+        },
+        1: {
+            isAdded: true,
+            ...relationship
+        }
+    };
